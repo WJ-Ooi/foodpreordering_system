@@ -1,63 +1,95 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import '../dummy_data.dart';
 import '../models/menu_item.dart';
+import '../models/user.dart';
 import '../models/cart_item.dart';
-import 'cart_screen.dart';
+import '../database_helper.dart';
 
 class MenuItemDetailScreen extends StatefulWidget {
-  final MenuItem menuItem;
-  const MenuItemDetailScreen({super.key, required this.menuItem});
+  final MenuItem item; // the menu item
+  final User user;     // current user
+
+  const MenuItemDetailScreen({super.key, required this.item, required this.user});
 
   @override
   State<MenuItemDetailScreen> createState() => _MenuItemDetailScreenState();
 }
 
 class _MenuItemDetailScreenState extends State<MenuItemDetailScreen> {
-  int quantity = 1;
-  String portion = 'Small';
-  final portions = ['Small', 'Medium', 'Large'];
+  int selectedQty = 1;
+  String selectedPortion = 'Small';
+  final List<String> portions = ['Small', 'Medium', 'Large'];
 
-  void addToCart() {
-    DummyData.cartItems.add(CartItem(menuItem: widget.menuItem, quantity: quantity, portion: portion));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen()));
+  void addToCart() async {
+    final db = DatabaseHelper();
+    final cartItem = CartItem(
+      id: 0,
+      userId: widget.user.id!,
+      menuItemId: widget.item.id!,
+      quantity: selectedQty,
+      portion: selectedPortion,
+    );
+
+    await db.insertCartItem(cartItem);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Added to cart')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final item = widget.menuItem;
     return Scaffold(
-      appBar: AppBar(title: Text(item.name)),
-      body: Padding(
+      appBar: AppBar(title: Text(widget.item.name)),
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Image.network(item.imageUrl, height: 200, fit: BoxFit.cover),
-            const SizedBox(height: 10),
-            Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            Text('Category: ${item.category}'),
-            Text('Price: \$${item.price.toStringAsFixed(2)}'),
-            if (item.tag != null) Text('Tag: ${item.tag!}', style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 10),
-            Text(item.description),
-            const SizedBox(height: 20),
+            widget.item.imageUrl != null && widget.item.imageUrl!.isNotEmpty
+                ? Image.file(File(widget.item.imageUrl!), height: 200, fit: BoxFit.cover)
+                : Container(
+                    height: 200,
+                    color: Colors.grey[300],
+                    child: const Icon(Icons.image, size: 100),
+                  ),
+            const SizedBox(height: 16),
+            Text(widget.item.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('\$${widget.item.price.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, color: Colors.green)),
+            const SizedBox(height: 16),
+            Text(widget.item.description),
+            const SizedBox(height: 16),
             Row(
               children: [
-                const Text('Portion: '),
-                DropdownButton<String>(
-                  value: portion,
-                  items: portions.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                  onChanged: (v) => setState(() => portion = v!),
+                const Text('Quantity:'),
+                const SizedBox(width: 10),
+                DropdownButton<int>(
+                  value: selectedQty,
+                  items: List.generate(10, (i) => i + 1)
+                      .map((e) => DropdownMenuItem(value: e, child: Text('$e')))
+                      .toList(),
+                  onChanged: (v) => setState(() => selectedQty = v!),
                 ),
-                const SizedBox(width: 20),
-                const Text('Qty: '),
-                IconButton(icon: const Icon(Icons.remove), onPressed: () => setState(() => quantity = quantity > 1 ? quantity - 1 : 1)),
-                Text('$quantity'),
-                IconButton(icon: const Icon(Icons.add), onPressed: () => setState(() => quantity++)),
               ],
             ),
-            const SizedBox(height: 20),
-            ElevatedButton(onPressed: addToCart, child: const Text('Add to Cart')),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Text('Portion:'),
+                const SizedBox(width: 10),
+                DropdownButton<String>(
+                  value: selectedPortion,
+                  items: portions.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                  onChanged: (v) => setState(() => selectedPortion = v!),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: addToCart,
+              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              child: const Text('Add to Cart'),
+            ),
           ],
         ),
       ),

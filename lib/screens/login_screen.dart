@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../dummy_data.dart';
-import '../models/user.dart';
+import '../database_helper.dart';
 import 'signup_screen.dart';
 import 'forget_password_screen.dart';
 import 'home_screen.dart';
+import '../models/user.dart';
+
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,35 +17,48 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  void login() {
+  String emailError = '';
+  String passwordError = '';
+
+  bool _validateEmail(String email) {
+    final regex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    return regex.hasMatch(email);
+  }
+
+  void login() async {
+    setState(() {
+      emailError = '';
+      passwordError = '';
+    });
+
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
-    final user = DummyData.users.firstWhere(
-      (u) => u.email == email && u.password == password,
-      orElse: () => User(
-        id: -1,
-        name: '',
-        email: '',
-        password: '',
-        category: '',
-        phone: '',
-        address: '',
-        securityQuestion: '',
-        securityAnswer: '',
-      ),
-    );
-
-    if (user.id != -1) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid email or password')),
-      );
+    if (!_validateEmail(email)) {
+      setState(() => emailError = 'Enter a valid email');
+      return;
     }
+
+    if (password.isEmpty) {
+      setState(() => passwordError = 'Enter your password');
+      return;
+    }
+
+    final db = DatabaseHelper();
+    User? user = await db.getUserByEmail(email);
+
+    if (user == null || user.password != password) {
+      setState(() {
+        emailError = 'Invalid email or password';
+        passwordError = 'Invalid email or password';
+      });
+      return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+    );
   }
 
   @override
@@ -75,19 +89,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
                     TextField(
                       controller: _emailController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Email',
-                        prefixIcon: Icon(Icons.email),
+                        prefixIcon: const Icon(Icons.email),
+                        errorText: emailError.isEmpty ? null : emailError,
                       ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _passwordController,
-                      decoration: const InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: Icon(Icons.lock),
-                      ),
                       obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock),
+                        errorText: passwordError.isEmpty ? null : passwordError,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(

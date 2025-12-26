@@ -1,18 +1,40 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import '../dummy_data.dart';
+import '../database_helper.dart';
 import '../models/user.dart';
 import '../models/menu_item.dart';
 import 'menu_item_detail_screen.dart';
 
-class MenuScreen extends StatelessWidget {
+class MenuScreen extends StatefulWidget {
   final User user;
   const MenuScreen({super.key, required this.user});
+
+  @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends State<MenuScreen> {
+  List<MenuItem> menuItems = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenuItems();
+  }
+
+  Future<void> _loadMenuItems() async {
+    final db = DatabaseHelper();
+    final items = await db.getAllMenuItems();
+    setState(() {
+      menuItems = items;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     // Group menu items by category
     final Map<String, List<MenuItem>> categorized = {};
-    for (var item in DummyData.menuItems) {
+    for (var item in menuItems) {
       categorized[item.category] = (categorized[item.category] ?? [])..add(item);
     }
 
@@ -39,7 +61,9 @@ class MenuScreen extends StatelessWidget {
                 return GestureDetector(
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => MenuItemDetailScreen(menuItem: item)),
+                    MaterialPageRoute(
+                      builder: (_) => MenuItemDetailScreen(item: item, user: widget.user),
+                    ),
                   ),
                   child: Card(
                     elevation: 4,
@@ -47,14 +71,18 @@ class MenuScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: Image.network(item.imageUrl, fit: BoxFit.cover)),
+                        Expanded(
+                          child: item.imageUrl != null && item.imageUrl!.isNotEmpty
+                              ? Image.file(File(item.imageUrl!), fit: BoxFit.cover)
+                              : Container(color: Colors.grey[300], child: const Icon(Icons.image, size: 50)),
+                        ),
                         Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(item.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              Text('\$${item.price.toStringAsFixed(2)}'),
+                              Text('RM${item.price.toStringAsFixed(2)}'),
                               if (item.tag != null)
                                 Container(
                                   margin: const EdgeInsets.only(top: 4),

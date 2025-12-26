@@ -1,138 +1,107 @@
 import 'package:flutter/material.dart';
-import '../dummy_data.dart';
+import '../database_helper.dart';
 import '../models/user.dart';
-import 'login_screen.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
   const ForgetPasswordScreen({super.key});
 
   @override
-  State<ForgetPasswordScreen> createState() => _ForgetPasswordScreenState();
+  State<ForgetPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgetPasswordScreen> {
   final _emailController = TextEditingController();
-  final _answerController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _securityAnswerController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
 
   User? _user;
-  bool _emailVerified = false;
-  bool _answerVerified = false;
 
-  void verifyEmail() {
-    final email = _emailController.text.trim();
-    final user = DummyData.users.firstWhere(
-      (u) => u.email == email,
-      orElse: () => User(
-        id: -1,
-        name: '',
-        email: '',
-        password: '',
-        category: '',
-        phone: '',
-        address: '',
-        securityQuestion: '',
-        securityAnswer: '',
-      ),
-    );
+  Future<void> verifyEmail() async {
+    final db = DatabaseHelper();
+    _user = await db.getUserByEmail(_emailController.text.trim());
 
-    if (user.id != -1) {
-      setState(() {
-        _user = user;
-        _emailVerified = true;
-      });
+    if (_user == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Email not found')));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email not found')));
+      setState(() {}); // Show security question
     }
   }
 
-  void verifyAnswer() {
-    final answer = _answerController.text.trim();
-    if (_user != null && answer.toLowerCase() == _user!.securityAnswer.toLowerCase()) {
-      setState(() {
-        _answerVerified = true;
-      });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Incorrect answer')));
-    }
-  }
+  Future<void> resetPassword() async {
+    if (!_formKey.currentState!.validate()) return;
 
-  void resetPassword() {
-    final newPassword = _passwordController.text.trim();
-    if (newPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter new password')));
+    final answer = _securityAnswerController.text.trim();
+    final newPassword = _newPasswordController.text.trim();
+
+    if (_user!.securityAnswer.toLowerCase() != answer.toLowerCase()) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Wrong answer')));
       return;
     }
 
-    if (_user != null) {
-      _user!.password = newPassword; // password field is mutable
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset successfully')));
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+    // Enforce minimum 6-character password
+    if (newPassword.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password must be at least 6 characters')));
+      return;
     }
+
+    _user!.password = newPassword;
+    final db = DatabaseHelper();
+    await db.updateUser(_user!);
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Password updated successfully')));
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Forget Password')),
-      body: SingleChildScrollView(
+      appBar: AppBar(title: const Text('Forgot Password')),
+      body: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const Icon(Icons.lock_reset, size: 60, color: Colors.orange),
-            const SizedBox(height: 10),
-            const Text('Reset Your Password', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
-
-            // Step 1: Email verification
-            if (!_emailVerified)
-              Column(
+        child: _user == null
+            ? Column(
                 children: [
                   TextField(
                     controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'Enter your registered email', prefixIcon: Icon(Icons.email)),
+                    decoration: const InputDecoration(labelText: 'Enter your email'),
                   ),
                   const SizedBox(height: 20),
-                  ElevatedButton(onPressed: verifyEmail, child: const Text('Verify Email')),
+                  ElevatedButton(onPressed: verifyEmail, child: const Text('Verify')),
                 ],
+              )
+            : Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Security Question: ${_user!.securityQuestion}'),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _securityAnswerController,
+                      decoration: const InputDecoration(labelText: 'Your Answer'),
+                      validator: (v) => v!.isEmpty ? 'Answer required' : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _newPasswordController,
+                      decoration: const InputDecoration(labelText: 'New Password'),
+                      obscureText: true,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Password required';
+                        if (v.length < 6) return 'Password must be at least 6 characters';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(onPressed: resetPassword, child: const Text('Reset Password')),
+                  ],
+                ),
               ),
-
-            // Step 2: Security question
-            if (_emailVerified && !_answerVerified)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Security Question:', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(_user!.securityQuestion),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _answerController,
-                    decoration: const InputDecoration(labelText: 'Your Answer', prefixIcon: Icon(Icons.verified_user)),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(onPressed: verifyAnswer, child: const Text('Verify Answer')),
-                ],
-              ),
-
-            // Step 3: Reset password
-            if (_answerVerified)
-              Column(
-                children: [
-                  TextField(
-                    controller: _passwordController,
-                    decoration: const InputDecoration(labelText: 'New Password', prefixIcon: Icon(Icons.lock)),
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(onPressed: resetPassword, child: const Text('Reset Password')),
-                ],
-              ),
-          ],
-        ),
       ),
     );
   }

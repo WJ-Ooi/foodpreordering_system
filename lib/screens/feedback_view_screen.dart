@@ -8,25 +8,34 @@ class FeedbackViewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final feedbacks = DummyData.feedbacks;
+    final all = DummyData.feedbacks.reversed.toList();
+    List feedbacks;
+    if (user.category == 'Vendor') {
+      feedbacks = all.where((f) => f.recipientType == 'Vendor' && f.recipientId == user.id).toList();
+    } else if (user.category == 'Admin') {
+      feedbacks = all.where((f) => f.recipientType == 'System').toList();
+    } else {
+      feedbacks = all; // customers see all for now
+    }
 
-    return Scaffold(
-      body: feedbacks.isEmpty
-          ? const Center(child: Text('No feedback yet'))
-          : ListView.builder(
-              itemCount: feedbacks.length,
-              itemBuilder: (_, index) {
-                final fb = feedbacks[index];
-                return Card(
-                  margin: const EdgeInsets.all(8),
-                  child: ListTile(
-                    title: Text('${fb.userName} - ${fb.rating} ⭐'),
-                    subtitle: Text(fb.comment),
-                    trailing: Text('${fb.date.month}/${fb.date.day}/${fb.date.year}'),
-                  ),
-                );
-              },
-            ),
+    if (feedbacks.isEmpty) {
+      return const Center(child: Text('No feedbacks yet'));
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: feedbacks.length,
+      itemBuilder: (_, index) {
+        final fb = feedbacks[index];
+        final fbUser = DummyData.users.firstWhere((u) => u.id == fb.userId, orElse: () => user);
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          child: ListTile(
+            title: Text(fb.comment),
+            subtitle: Text('By: ${fbUser.name} - ${fb.date.toLocal()}'.split('.')[0]),
+          ),
+        );
+      },
     );
   }
 }

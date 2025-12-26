@@ -1,30 +1,13 @@
-import 'models/menu_item.dart';
-import 'models/user.dart';
-import 'models/cart_item.dart';
-import 'models/feedback.dart';
+import '../models/menu_item.dart';
+import '../models/user.dart';
+import '../models/cart_item.dart';
+import '../models/feedback.dart';
 
 class DummyData {
-  static List<MenuItem> menuItems = [
-    MenuItem(
-      id: 1,
-      name: 'Burger',
-      imageUrl: 'assets/images/burger.jpg',
-      category: 'Main Course',
-      price: 12.5,
-      description: 'Delicious beef burger with cheese',
-      tag: 'Best Seller',
-    ),
-    MenuItem(
-      id: 2,
-      name: 'Pasta',
-      imageUrl: 'assets/images/pasta.jpg',
-      category: 'Main Course',
-      price: 10.0,
-      description: 'Creamy pasta with tomato sauce',
-      tag: 'New',
-    ),
-  ];
+  // Menu items: initially empty, user/vendor will add images via picker
+  static List<MenuItem> menuItems = [];
 
+  // Users: pre-defined for login demo
   static List<User> users = [
     User(
       id: 1,
@@ -36,6 +19,7 @@ class DummyData {
       securityQuestion: 'Your pet name?',
       securityAnswer: 'Fluffy',
       category: 'Customer',
+      imageUrl: null, // optional user profile image
     ),
     User(
       id: 2,
@@ -47,6 +31,7 @@ class DummyData {
       securityQuestion: 'Your favorite color?',
       securityAnswer: 'Blue',
       category: 'Vendor',
+      imageUrl: null,
     ),
     User(
       id: 3,
@@ -58,9 +43,13 @@ class DummyData {
       securityQuestion: 'Admin question?',
       securityAnswer: 'AdminAnswer',
       category: 'Admin',
+      imageUrl: null,
     ),
   ];
 
+  // Cart items
   static List<CartItem> cartItems = [];
+
+  // Feedbacks
   static List<FeedbackEntry> feedbacks = [];
 }
